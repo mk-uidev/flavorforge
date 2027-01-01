@@ -10,6 +10,10 @@ export const SITE = {
   // Prices are stored in baisa (1 OMR = 1000 baisa)
   fryChargePerPack: 500,
   packSize: 15,
+  // Pickup time slots (24h clock, 15 = 3 PM). Change opening hours here.
+  pickupOpen: 10,
+  pickupClose: 21,
+  slotMinutes: 30,
   // Catering estimate defaults
   defaultGuests: 15,
   maxGuests: 1000,

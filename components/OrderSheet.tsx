@@ -3,9 +3,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { ALL_ITEMS } from "@/lib/menu";
 import { SITE } from "@/lib/config";
-import { omr, time12, tomorrowISO, waLink } from "@/lib/format";
+import { omr, prettyDate, time12, waLink } from "@/lib/format";
 import { renderReceipt, type ReceiptData } from "@/lib/receipt";
 import Stepper from "./Stepper";
+import PickupPicker from "./PickupPicker";
 import { WhatsAppIcon } from "./icons";
 import type { Cart } from "./MenuView";
 
@@ -43,7 +44,7 @@ export default function OrderSheet({ cart, setQty, onClose }: Props) {
   if (packCount > 0) lines.push("", `Frying: ${fryOn ? `Yes, please fry (OMR ${omr(fryCost)})` : "No, frozen please"}`);
   lines.push("", `Total: OMR ${omr(total)}`);
   if (name) lines.push(`Name: ${name}`);
-  if (date) lines.push(`Pickup date: ${date}`);
+  if (date) lines.push(`Pickup date: ${prettyDate(date)}`);
   if (time) lines.push(`Pickup time: ${time12(time)}`);
 
   const receipt: ReceiptData = useMemo(
@@ -54,7 +55,7 @@ export default function OrderSheet({ cart, setQty, onClose }: Props) {
       total,
       fryChoice: packCount > 0 ? (fryOn ? "fried" : "frozen") : undefined,
       name,
-      date,
+      date: prettyDate(date),
       time,
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -129,16 +130,7 @@ export default function OrderSheet({ cart, setQty, onClose }: Props) {
           <label htmlFor="ff-name">Your name</label>
           <input id="ff-name" className="field" type="text" placeholder="Name" value={name} onChange={(e) => setName(e.target.value)} />
         </div>
-        <div className="grid-2">
-          <div className="field-group">
-            <label htmlFor="ff-date">Pickup date</label>
-            <input id="ff-date" className="field" type="date" min={tomorrowISO()} value={date} onChange={(e) => setDate(e.target.value)} />
-          </div>
-          <div className="field-group">
-            <label htmlFor="ff-time">Pickup time</label>
-            <input id="ff-time" className="field" type="time" value={time} onChange={(e) => setTime(e.target.value)} />
-          </div>
-        </div>
+        <PickupPicker date={date} time={time} onDate={setDate} onTime={setTime} />
 
         <div className="totals">
           <div className="row"><span>Items</span><span className="accent">OMR {omr(subtotal)}</span></div>

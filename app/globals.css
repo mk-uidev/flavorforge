@@ -285,3 +285,34 @@ h2, h3, p { margin: 0; }
 .sum-row { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; }
 .sum-name { font-weight: 500; }
 .summary .row--total { font-size: 20px; }
+
+/* Pickup date & time picker */
+.pickup { display: flex; flex-direction: column; gap: 16px; }
+.chip-row { display: flex; gap: 8px; }
+.chip {
+  min-height: 48px; padding: 0 16px; border-radius: 12px; border: 1px solid #34353d; background: #16171c;
+  color: #fff; font: inherit; font-size: 15px; font-weight: 500; cursor: pointer; white-space: nowrap;
+}
+.chip--grow { flex: 1; text-align: left; overflow: hidden; text-overflow: ellipsis; }
+.chip.on { border-color: var(--accent); background: rgba(255,138,31,.14); color: var(--accent-soft); }
+.cal {
+  margin-top: 6px; padding: 10px; border-radius: 16px; background: #16171c; border: 1px solid #34353d;
+  display: flex; justify-content: center;
+  --rdp-accent-color: var(--accent); --rdp-accent-background-color: rgba(255,138,31,.18);
+  --rdp-day-height: 40px; --rdp-day-width: 40px; color: #fff;
+}
+.cal .rdp-root { margin: 0; }
+.cal .rdp-disabled { opacity: .3; }
+.cal .rdp-today:not(.rdp-selected) { color: var(--accent-soft); }
+.cal .rdp-selected .rdp-day_button { background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: 700; }
+.cal .rdp-button_previous, .cal .rdp-button_next { color: #fff; }
+.cal .rdp-chevron { fill: #fff; }
+.seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px; border-radius: 14px; background: #16171c; border: 1px solid #34353d; }
+.seg-btn { min-height: 40px; border: 0; border-radius: 10px; background: transparent; color: var(--muted); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.seg-btn.on { background: var(--accent); color: var(--on-accent); }
+.slot-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 4px; }
+.slot {
+  min-height: 44px; border-radius: 12px; border: 1px solid #34353d; background: #16171c; color: #fff;
+  font: inherit; font-size: 14px; font-weight: 500; cursor: pointer;
+}
+.slot.on { border-color: var(--accent); background: var(--accent); color: var(--on-accent); font-weight: 700; }
