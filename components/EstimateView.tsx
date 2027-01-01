@@ -3,9 +3,9 @@
 import { useState } from "react";
 import { ALL_ITEMS, MENU, type MenuItem } from "@/lib/menu";
 import { SITE } from "@/lib/config";
-import { omr, time12, tomorrowISO, waLink } from "@/lib/format";
+import { omr } from "@/lib/format";
 import Stepper from "./Stepper";
-import { WhatsAppIcon } from "./icons";
+import EstimateSheet, { type EstimateLine } from "./EstimateSheet";
 
 // How much each guest gets by default when a dish is ticked.
 // Snacks: pieces per guest. Curry / Chinese / Rice: portions per guest.
@@ -40,8 +40,7 @@ export default function EstimateView({ active }: { active: boolean }) {
   const [guestsInput, setGuestsInput] = useState(String(SITE.defaultGuests));
   const [picked, setPicked] = useState<Record<string, number>>({});
   const [fry, setFry] = useState(false);
-  const [date, setDate] = useState("");
-  const [time, setTime] = useState("");
+  const [sheetOpen, setSheetOpen] = useState(false);
 
   const setG = (n: number) => {
     const v = Math.max(1, Math.min(SITE.maxGuests, n));
@@ -70,19 +69,20 @@ export default function EstimateView({ active }: { active: boolean }) {
   const fryOn = fry && packs > 0;
   const total = lines.reduce((a, l) => a + l.cost, 0) + (fryOn ? packs * SITE.fryChargePerPack : 0);
 
-  const msg = [
-    `Hi Flavor Forge! Catering enquiry for ${guests} guests${date ? ` on ${date}` : ""}${time ? ` at ${time12(time)}` : ""}:`,
-    "",
-    ...lines.map((l) => `• ${l.item.full}: ${l.item.pack ? `${l.packs} ${l.packs === 1 ? "pack" : "packs"} (${SITE.packSize} pcs)` : l.qtyLabel} = OMR ${omr(l.cost)}`),
-  ];
-  if (packs > 0) msg.push("", `Frying: ${fryOn ? "Yes, please fry" : "No, frozen please"}`);
-  msg.push("", `Estimated total: OMR ${omr(total)}`, "Please confirm the final quote.");
+  const sheetLines: EstimateLine[] = lines.map((l) => ({
+    id: l.item.id,
+    label: l.item.full,
+    detail: l.detail,
+    cost: l.cost,
+    qty: l.item.pack ? l.packs : Math.ceil(guests * l.per),
+    pack: l.item.pack,
+  }));
 
   return (
     <div className={`estimate${lines.length ? " has-bar" : ""}`}>
       <div className="est-intro">
         <h2>Plan your party food</h2>
-        <p>Tell us how many guests and what you&apos;d like. We&apos;ll work out quantities and an estimated price.</p>
+        <p>Tell us how many guests and what you&apos;d like. We&apos;ll work out quantities and the price, then you can send the order on WhatsApp.</p>
       </div>
 
       <div className="card est-guests">
@@ -110,23 +110,13 @@ export default function EstimateView({ active }: { active: boolean }) {
         </div>
 
         <div className="guest-banner" aria-live="polite">
-          <span>You&apos;re estimating for</span>
+          <span>You&apos;re ordering for</span>
           <span className="nowrap">
             <span className="guest-big">{guests}</span>
             <span className="guest-word"> {guests === 1 ? "guest" : "guests"}</span>
           </span>
         </div>
 
-        <div className="grid-2">
-          <div className="field-group">
-            <label htmlFor="ff-edate">Event date</label>
-            <input id="ff-edate" className="field" type="date" min={tomorrowISO()} value={date} onChange={(e) => setDate(e.target.value)} />
-          </div>
-          <div className="field-group">
-            <label htmlFor="ff-etime">Event time</label>
-            <input id="ff-etime" className="field" type="time" value={time} onChange={(e) => setTime(e.target.value)} />
-          </div>
-        </div>
       </div>
 
       {MENU.map((cat) => (
@@ -166,47 +156,17 @@ export default function EstimateView({ active }: { active: boolean }) {
         </section>
       ))}
 
-      <div id="est-summary" className="card summary">
-        <h3>Your estimate</h3>
-        {lines.length === 0 && <p className="muted">Tick the dishes you&apos;d like above to see quantities and price.</p>}
-        {lines.map((l) => (
-          <div key={l.item.id} className="sum-row">
-            <div>
-              <div className="sum-name">{l.item.full}</div>
-              <div className="muted-xs">{l.detail}</div>
-            </div>
-            <span className="nowrap strong accent">{omr(l.cost)}</span>
-          </div>
-        ))}
-        {packs > 0 && (
-          <label className="check-row">
-            <input type="checkbox" checked={fry} onChange={() => setFry((f) => !f)} />
-            <span>
-              Fry the snacks for me <span className="accent">(+{omr(SITE.fryChargePerPack)} × {packs} packs)</span>
-            </span>
-          </label>
-        )}
-        {lines.length > 0 && (
-          <>
-            <div className="totals">
-              <div className="row row--total"><span>Estimated total</span><span className="accent">OMR {omr(total)}</span></div>
-              <div className="row muted-sm"><span>For {guests} guests</span><span className="accent">≈ OMR {omr(Math.round(total / guests))} per guest</span></div>
-            </div>
-            <a href={waLink(msg.join("\n"))} target="_blank" rel="noopener noreferrer" className="wa-btn">
-              <WhatsAppIcon /> Send enquiry on WhatsApp
-            </a>
-            <p className="fineprint">This is an estimate. We&apos;ll confirm the final quote on WhatsApp.</p>
-          </>
-        )}
-      </div>
-
-      {active && lines.length > 0 && (
+      {active && lines.length > 0 && !sheetOpen && (
         <div className="bottom-bar">
-          <a href="#est-summary" className="bottom-bar-btn">
+          <button className="bottom-bar-btn" onClick={() => setSheetOpen(true)}>
             <span>{guests} guests · OMR {omr(total)}</span>
-            <strong>See estimate ↓</strong>
-          </a>
+            <strong>View order →</strong>
+          </button>
         </div>
+      )}
+
+      {sheetOpen && lines.length > 0 && (
+        <EstimateSheet lines={sheetLines} guests={guests} packs={packs} fry={fry} setFry={setFry} onClose={() => setSheetOpen(false)} />
       )}
     </div>
   );

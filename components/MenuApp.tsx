@@ -32,7 +32,7 @@ export default function MenuApp() {
           Menu
         </button>
         <button role="tab" aria-selected={mode === "estimate"} className={mode === "estimate" ? "on" : ""} onClick={() => setMode("estimate")}>
-          Catering estimate
+          Catering
         </button>
       </div>
 

@@ -6,7 +6,14 @@ import "react-day-picker/style.css";
 import { SITE } from "@/lib/config";
 import { parseISO, prettyDate, time12, toISO, tomorrowISO } from "@/lib/format";
 
-type Props = { date: string; time: string; onDate: (d: string) => void; onTime: (t: string) => void };
+type Props = {
+  date: string;
+  time: string;
+  onDate: (d: string) => void;
+  onTime: (t: string) => void;
+  dateLabel?: string;
+  timeLabel?: string;
+};
 
 const GROUPS = [
   { id: "morning", label: "Morning", icon: "🌅", from: 0, to: 12 },
@@ -24,7 +31,7 @@ const slots = (() => {
 
 const hourOf = (t: string) => Number(t.split(":")[0]);
 
-export default function PickupPicker({ date, time, onDate, onTime }: Props) {
+export default function PickupPicker({ date, time, onDate, onTime, dateLabel = "Pickup date", timeLabel = "Pickup time" }: Props) {
   const [calOpen, setCalOpen] = useState(false);
   const groups = useMemo(
     () => GROUPS.map((g) => ({ ...g, slots: slots.filter((t) => hourOf(t) >= g.from && hourOf(t) < g.to) })).filter((g) => g.slots.length),
@@ -39,7 +46,7 @@ export default function PickupPicker({ date, time, onDate, onTime }: Props) {
   return (
     <div className="pickup">
       <div className="field-group">
-        <label>Pickup date</label>
+        <label>{dateLabel}</label>
         <div className="chip-row">
           <button type="button" className={`chip${date === tomorrow ? " on" : ""}`} onClick={() => { onDate(tomorrow); setCalOpen(false); }}>
             Tomorrow
@@ -69,7 +76,7 @@ export default function PickupPicker({ date, time, onDate, onTime }: Props) {
       </div>
 
       <div className="field-group">
-        <label>Pickup time</label>
+        <label>{timeLabel}</label>
         <div className="seg" role="tablist">
           {groups.map((g) => (
             <button key={g.id} type="button" role="tab" aria-selected={g.id === group.id} className={`seg-btn${g.id === group.id ? " on" : ""}`} onClick={() => setGroupId(g.id)}>

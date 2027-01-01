@@ -3,10 +3,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { ALL_ITEMS } from "@/lib/menu";
 import { SITE } from "@/lib/config";
-import { omr, prettyDate, time12, waLink } from "@/lib/format";
-import { renderReceipt, type ReceiptData } from "@/lib/receipt";
+import { dayPart, omr, prettyDate, time12 } from "@/lib/format";
+import type { ReceiptData } from "@/lib/receipt";
+import { sendReceipt, useReceiptBlob } from "@/lib/useReceipt";
 import Stepper from "./Stepper";
 import PickupPicker from "./PickupPicker";
+import ReviewStep from "./ReviewStep";
 import { WhatsAppIcon } from "./icons";
 import type { Cart } from "./MenuView";
 
@@ -17,6 +19,7 @@ export default function OrderSheet({ cart, setQty, onClose }: Props) {
   const [name, setName] = useState("");
   const [date, setDate] = useState("");
   const [time, setTime] = useState("");
+  const [reviewing, setReviewing] = useState(false);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -45,7 +48,7 @@ export default function OrderSheet({ cart, setQty, onClose }: Props) {
   lines.push("", `Total: OMR ${omr(total)}`);
   if (name) lines.push(`Name: ${name}`);
   if (date) lines.push(`Pickup date: ${prettyDate(date)}`);
-  if (time) lines.push(`Pickup time: ${time12(time)}`);
+  if (time) lines.push(`Pickup time: ${time12(time)} (${dayPart(time)})`);
 
   const receipt: ReceiptData = useMemo(
     () => ({
@@ -62,41 +65,14 @@ export default function OrderSheet({ cart, setQty, onClose }: Props) {
     [JSON.stringify(cart), fryOn, name, date, time],
   );
 
-  // Pre-render so the share call happens straight inside the tap (browsers require that).
-  const [receiptBlob, setReceiptBlob] = useState<Blob | null>(null);
-  useEffect(() => {
-    let live = true;
-    const t = setTimeout(() => {
-      renderReceipt(receipt).then((b) => live && setReceiptBlob(b)).catch(() => live && setReceiptBlob(null));
-    }, 150);
-    return () => {
-      live = false;
-      clearTimeout(t);
-    };
-  }, [receipt]);
+  const receiptBlob = useReceiptBlob(receipt);
+  const sendOrder = () =>
+    sendReceipt(receiptBlob, `Order from ${name || "a customer"} — Flavor Forge`, lines.join("\n"), "flavor-forge-order.png");
 
-  const sendOrder = async () => {
-    const file = receiptBlob && new File([receiptBlob], "flavor-forge-order.png", { type: "image/png" });
-    // Phones: open the share sheet with the receipt image, pick WhatsApp.
-    if (file && navigator.canShare?.({ files: [file] })) {
-      try {
-        await navigator.share({ files: [file], text: `Order from ${name || "a customer"} — Flavor Forge` });
-        return;
-      } catch (e) {
-        if ((e as DOMException).name === "AbortError") return;
-      }
-    }
-    // Desktop / unsupported: save the image and open the chat with the text version.
-    if (receiptBlob) {
-      const url = URL.createObjectURL(receiptBlob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = "flavor-forge-order.png";
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 10000);
-    }
-    window.open(waLink(lines.join("\n")), "_blank", "noopener,noreferrer");
-  };
+  if (reviewing) {
+    const missing = [!name && "name", !date && "pickup date", !time && "pickup time"].filter(Boolean) as string[];
+    return <ReviewStep title="Review your order" blob={receiptBlob} missing={missing} onBack={() => setReviewing(false)} onSend={sendOrder} onClose={onClose} />;
+  }
 
   return (
     <div className="sheet-backdrop" onClick={onClose}>
@@ -138,8 +114,8 @@ export default function OrderSheet({ cart, setQty, onClose }: Props) {
           <div className="row row--total"><span>Total</span><span className="accent">OMR {omr(total)}</span></div>
         </div>
 
-        <button type="button" className="wa-btn" onClick={sendOrder} style={{ border: 0, cursor: "pointer", width: "100%" }}>
-          <WhatsAppIcon /> Send receipt on WhatsApp
+        <button type="button" className="wa-btn" onClick={() => setReviewing(true)} style={{ border: 0, cursor: "pointer", width: "100%" }}>
+          <WhatsAppIcon /> Review order
         </button>
         <p className="fineprint">Orders need 1 day&apos;s notice · Pickup: {SITE.pickup}</p>
       </div>
