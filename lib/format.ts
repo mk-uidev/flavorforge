@@ -31,3 +31,9 @@ export const toISO = (d: Date) =>
 /** "2027-01-03" → "Sun, 3 Jan 2027" */
 export const prettyDate = (iso: string) =>
   iso ? parseISO(iso).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" }) : "";
+
+/** "18:30" → "Evening" */
+export const dayPart = (t: string) => {
+  const h = Number(t.split(":")[0]);
+  return h < 12 ? "Morning" : h < 17 ? "Afternoon" : "Evening";
+};

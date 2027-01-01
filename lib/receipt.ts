@@ -1,5 +1,5 @@
 import { SITE } from "./config";
-import { omr, time12 } from "./format";
+import { dayPart, omr, time12 } from "./format";
 
 export type ReceiptData = {
   items: { qty: number; label: string; line: number }[];
@@ -10,6 +10,9 @@ export type ReceiptData = {
   name?: string;
   date?: string;
   time?: string;
+  /** "catering" shows the guest count and event labels */
+  kind?: "order" | "catering";
+  guests?: number;
 };
 
 const W = 720;
@@ -76,15 +79,17 @@ function draw(ctx: CanvasRenderingContext2D, d: ReceiptData, height: number, dry
   text(SITE.tagline, W / 2, y);
   y += 56;
   set(24, 600, ACCENT, "center");
-  text("ORDER RECEIPT", W / 2, y);
+  text(d.kind === "catering" ? "CATERING ORDER" : "ORDER RECEIPT", W / 2, y);
   y += 32;
   dashed(y);
   y += 46;
 
   const meta: [string, string][] = [];
   if (d.name) meta.push(["Name", d.name]);
-  if (d.date) meta.push(["Pickup date", d.date]);
-  if (d.time) meta.push(["Pickup time", time12(d.time)]);
+  if (d.kind === "catering" && d.guests) meta.push(["Guests", String(d.guests)]);
+  const when = d.kind === "catering" ? "Event" : "Pickup";
+  if (d.date) meta.push([`${when} date`, d.date]);
+  if (d.time) meta.push([`${when} time`, `${time12(d.time)} · ${dayPart(d.time)}`]);
   meta.push(["Pickup at", SITE.pickup]);
   for (const [k, v] of meta) {
     set(24, 400, MUTED);
