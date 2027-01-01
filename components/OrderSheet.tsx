@@ -1,11 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { ALL_ITEMS } from "@/lib/menu";
 import { SITE } from "@/lib/config";
 import { dayPart, omr, prettyDate, time12 } from "@/lib/format";
-import type { ReceiptData } from "@/lib/receipt";
-import { sendReceipt, useReceiptBlob } from "@/lib/useReceipt";
+import { makeOrderNo, receiptQuery } from "@/lib/receiptData";
 import Stepper from "./Stepper";
 import PickupPicker from "./PickupPicker";
 import ReviewStep from "./ReviewStep";
@@ -20,6 +19,8 @@ export default function OrderSheet({ cart, setQty, onClose }: Props) {
   const [date, setDate] = useState("");
   const [time, setTime] = useState("");
   const [reviewing, setReviewing] = useState(false);
+  // One order number per open sheet; it stays the same while the customer edits and re-reviews.
+  const [orderNo] = useState(makeOrderNo);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -43,35 +44,18 @@ export default function OrderSheet({ cart, setQty, onClose }: Props) {
   const fryCost = fryOn ? packCount * SITE.fryChargePerPack : 0;
   const total = subtotal + fryCost;
 
-  const lines = ["Hi Flavor Forge! I would like to order:", "", ...items.map((it) => `• ${it.qty} × ${it.label} = OMR ${omr(it.line)}`)];
+  const lines = ["Hi Flavor Forge! I would like to order:", `Order no: ${orderNo}`, "", ...items.map((it) => `• ${it.qty} × ${it.label} = OMR ${omr(it.line)}`)];
   if (packCount > 0) lines.push("", `Frying: ${fryOn ? `Yes, please fry (OMR ${omr(fryCost)})` : "No, frozen please"}`);
   lines.push("", `Total: OMR ${omr(total)}`);
   if (name) lines.push(`Name: ${name}`);
   if (date) lines.push(`Pickup date: ${prettyDate(date)}`);
   if (time) lines.push(`Pickup time: ${time12(time)} (${dayPart(time)})`);
 
-  const receipt: ReceiptData = useMemo(
-    () => ({
-      items: items.map((it) => ({ qty: it.qty, label: it.label, line: it.line })),
-      subtotal,
-      fryCost,
-      total,
-      fryChoice: packCount > 0 ? (fryOn ? "fried" : "frozen") : undefined,
-      name,
-      date: prettyDate(date),
-      time,
-    }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [JSON.stringify(cart), fryOn, name, date, time],
-  );
-
-  const receiptBlob = useReceiptBlob(receipt);
-  const sendOrder = () =>
-    sendReceipt(receiptBlob, `Order from ${name || "a customer"} — Flavor Forge`, lines.join("\n"), "flavor-forge-order.png");
+  const query = receiptQuery({ orderNo, kind: "order", name, date, time, qty: cart, fry: fryOn });
 
   if (reviewing) {
     const missing = [!name && "name", !date && "pickup date", !time && "pickup time"].filter(Boolean) as string[];
-    return <ReviewStep title="Review your order" blob={receiptBlob} missing={missing} onBack={() => setReviewing(false)} onSend={sendOrder} onClose={onClose} />;
+    return <ReviewStep title="Review your order" query={query} text={lines.join("\n")} missing={missing} onBack={() => setReviewing(false)} onClose={onClose} />;
   }
 
   return (
