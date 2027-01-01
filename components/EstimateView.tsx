@@ -145,7 +145,7 @@ export default function EstimateView({ active }: { active: boolean }) {
                 <button type="button" className="est-toggle" aria-pressed={on} onClick={() => toggle(it)}>
                   <span className="checkbox" aria-hidden="true">{on ? "✓" : ""}</span>
                   <span className="est-name">{it.full}</span>
-                  <span className="muted-sm nowrap">{omr(it.price)}{it.pack ? ` / ${SITE.packSize} pcs` : ""}</span>
+                  <span className="accent strong nowrap">{omr(it.price)}{it.pack ? ` / ${SITE.packSize} pcs` : ""}</span>
                 </button>
                 {on && line && (
                   <div className="est-controls">
@@ -175,14 +175,14 @@ export default function EstimateView({ active }: { active: boolean }) {
               <div className="sum-name">{l.item.full}</div>
               <div className="muted-xs">{l.detail}</div>
             </div>
-            <span className="nowrap strong">{omr(l.cost)}</span>
+            <span className="nowrap strong accent">{omr(l.cost)}</span>
           </div>
         ))}
         {packs > 0 && (
           <label className="check-row">
             <input type="checkbox" checked={fry} onChange={() => setFry((f) => !f)} />
             <span>
-              Fry the snacks for me <span className="muted">(+{omr(SITE.fryChargePerPack)} × {packs} packs)</span>
+              Fry the snacks for me <span className="accent">(+{omr(SITE.fryChargePerPack)} × {packs} packs)</span>
             </span>
           </label>
         )}
@@ -190,7 +190,7 @@ export default function EstimateView({ active }: { active: boolean }) {
           <>
             <div className="totals">
               <div className="row row--total"><span>Estimated total</span><span className="accent">OMR {omr(total)}</span></div>
-              <div className="row muted-sm"><span>For {guests} guests</span><span>≈ OMR {omr(Math.round(total / guests))} per guest</span></div>
+              <div className="row muted-sm"><span>For {guests} guests</span><span className="accent">≈ OMR {omr(Math.round(total / guests))} per guest</span></div>
             </div>
             <a href={waLink(msg.join("\n"))} target="_blank" rel="noopener noreferrer" className="wa-btn">
               <WhatsAppIcon /> Send enquiry on WhatsApp
