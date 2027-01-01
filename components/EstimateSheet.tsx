@@ -1,10 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { SITE } from "@/lib/config";
 import { dayPart, omr, prettyDate, time12 } from "@/lib/format";
-import type { ReceiptData } from "@/lib/receipt";
-import { sendReceipt, useReceiptBlob } from "@/lib/useReceipt";
+import { makeOrderNo, receiptQuery } from "@/lib/receiptData";
 import PickupPicker from "./PickupPicker";
 import ReviewStep from "./ReviewStep";
 import { WhatsAppIcon } from "./icons";
@@ -32,6 +31,8 @@ export default function EstimateSheet({ lines, guests, packs, fry, setFry, onClo
   const [date, setDate] = useState("");
   const [time, setTime] = useState("");
   const [reviewing, setReviewing] = useState(false);
+  // One order number per open sheet; it stays the same while the customer edits and re-reviews.
+  const [orderNo] = useState(makeOrderNo);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -50,6 +51,7 @@ export default function EstimateSheet({ lines, guests, packs, fry, setFry, onClo
 
   const msg = [
     `Hi Flavor Forge! I would like to place a catering order for ${guests} guests:`,
+    `Order no: ${orderNo}`,
     "",
     ...lines.map((l) => `• ${l.label}: ${l.pack ? `${l.qty} ${l.qty === 1 ? "pack" : "packs"} (${SITE.packSize} pcs)` : `${l.qty} portions`} = OMR ${omr(l.cost)}`),
   ];
@@ -60,27 +62,20 @@ export default function EstimateSheet({ lines, guests, packs, fry, setFry, onClo
   if (time) msg.push(`Event time: ${time12(time)} (${dayPart(time)})`);
   msg.push("", "Please confirm the order.");
 
-  const receipt: ReceiptData = useMemo(
-    () => ({
-      kind: "catering",
-      guests,
-      items: lines.map((l) => ({ qty: l.qty, label: l.pack ? `${l.label} (${SITE.packSize} pcs)` : `${l.label} (portions)`, line: l.cost })),
-      subtotal,
-      fryCost,
-      total,
-      fryChoice: packs > 0 ? (fryOn ? "fried" : "frozen") : undefined,
-      name,
-      date: prettyDate(date),
-      time,
-    }),
-    [lines, guests, subtotal, fryCost, total, packs, fryOn, name, date, time],
-  );
-  const blob = useReceiptBlob(receipt);
-  const send = () => sendReceipt(blob, `Catering order from ${name || "a customer"} — Flavor Forge`, msg.join("\n"), "flavor-forge-catering.png");
+  const query = receiptQuery({
+    orderNo,
+    kind: "catering",
+    guests,
+    name,
+    date,
+    time,
+    qty: Object.fromEntries(lines.map((l) => [l.id, l.qty])),
+    fry: fryOn,
+  });
 
   if (reviewing) {
     const missing = [!name && "name", !date && "event date", !time && "event time"].filter(Boolean) as string[];
-    return <ReviewStep title="Review your order" blob={blob} missing={missing} onBack={() => setReviewing(false)} onSend={send} onClose={onClose} />;
+    return <ReviewStep title="Review your order" query={query} text={msg.join("\n")} missing={missing} onBack={() => setReviewing(false)} onClose={onClose} />;
   }
 
   return (
