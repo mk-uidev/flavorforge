@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ALL_ITEMS } from "@/lib/menu";
 import { SITE } from "@/lib/config";
 import { omr, time12, tomorrowISO, waLink } from "@/lib/format";
+import { renderReceipt, type ReceiptData } from "@/lib/receipt";
 import Stepper from "./Stepper";
 import { WhatsAppIcon } from "./icons";
 import type { Cart } from "./MenuView";
@@ -45,6 +46,57 @@ export default function OrderSheet({ cart, setQty, onClose }: Props) {
   if (date) lines.push(`Pickup date: ${date}`);
   if (time) lines.push(`Pickup time: ${time12(time)}`);
 
+  const receipt: ReceiptData = useMemo(
+    () => ({
+      items: items.map((it) => ({ qty: it.qty, label: it.label, line: it.line })),
+      subtotal,
+      fryCost,
+      total,
+      fryChoice: packCount > 0 ? (fryOn ? "fried" : "frozen") : undefined,
+      name,
+      date,
+      time,
+    }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [JSON.stringify(cart), fryOn, name, date, time],
+  );
+
+  // Pre-render so the share call happens straight inside the tap (browsers require that).
+  const [receiptBlob, setReceiptBlob] = useState<Blob | null>(null);
+  useEffect(() => {
+    let live = true;
+    const t = setTimeout(() => {
+      renderReceipt(receipt).then((b) => live && setReceiptBlob(b)).catch(() => live && setReceiptBlob(null));
+    }, 150);
+    return () => {
+      live = false;
+      clearTimeout(t);
+    };
+  }, [receipt]);
+
+  const sendOrder = async () => {
+    const file = receiptBlob && new File([receiptBlob], "flavor-forge-order.png", { type: "image/png" });
+    // Phones: open the share sheet with the receipt image, pick WhatsApp.
+    if (file && navigator.canShare?.({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file], text: `Order from ${name || "a customer"} — Flavor Forge` });
+        return;
+      } catch (e) {
+        if ((e as DOMException).name === "AbortError") return;
+      }
+    }
+    // Desktop / unsupported: save the image and open the chat with the text version.
+    if (receiptBlob) {
+      const url = URL.createObjectURL(receiptBlob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "flavor-forge-order.png";
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+    }
+    window.open(waLink(lines.join("\n")), "_blank", "noopener,noreferrer");
+  };
+
   return (
     <div className="sheet-backdrop" onClick={onClose}>
       <div className="sheet" role="dialog" aria-modal="true" aria-labelledby="order-title" onClick={(e) => e.stopPropagation()}>
@@ -58,7 +110,7 @@ export default function OrderSheet({ cart, setQty, onClose }: Props) {
           <div key={it.id} className="cart-row">
             <div className="cart-text">
               <div className="cart-name">{it.label}</div>
-              <div className="muted-sm">OMR {omr(it.line)}</div>
+              <div className="accent strong">OMR {omr(it.line)}</div>
             </div>
             <Stepper value={it.qty} onDec={() => setQty(it.id, it.qty - 1)} onInc={() => setQty(it.id, it.qty + 1)} />
           </div>
@@ -68,7 +120,7 @@ export default function OrderSheet({ cart, setQty, onClose }: Props) {
           <label className="check-row">
             <input type="checkbox" checked={fry} onChange={() => setFry((f) => !f)} />
             <span>
-              Fry my snacks <span className="muted">(+{omr(SITE.fryChargePerPack)} × {packCount} pack{packCount > 1 ? "s" : ""})</span>
+              Fry my snacks <span className="accent">(+{omr(SITE.fryChargePerPack)} × {packCount} pack{packCount > 1 ? "s" : ""})</span>
             </span>
           </label>
         )}
@@ -89,14 +141,14 @@ export default function OrderSheet({ cart, setQty, onClose }: Props) {
         </div>
 
         <div className="totals">
-          <div className="row"><span>Items</span><span>OMR {omr(subtotal)}</span></div>
-          {fryOn && <div className="row"><span>Frying</span><span>OMR {omr(fryCost)}</span></div>}
-          <div className="row row--total"><span>Total</span><span>OMR {omr(total)}</span></div>
+          <div className="row"><span>Items</span><span className="accent">OMR {omr(subtotal)}</span></div>
+          {fryOn && <div className="row"><span>Frying</span><span className="accent">OMR {omr(fryCost)}</span></div>}
+          <div className="row row--total"><span>Total</span><span className="accent">OMR {omr(total)}</span></div>
         </div>
 
-        <a href={waLink(lines.join("\n"))} target="_blank" rel="noopener noreferrer" className="wa-btn">
-          <WhatsAppIcon /> Send order on WhatsApp
-        </a>
+        <button type="button" className="wa-btn" onClick={sendOrder} style={{ border: 0, cursor: "pointer", width: "100%" }}>
+          <WhatsAppIcon /> Send receipt on WhatsApp
+        </button>
         <p className="fineprint">Orders need 1 day&apos;s notice · Pickup: {SITE.pickup}</p>
       </div>
     </div>
