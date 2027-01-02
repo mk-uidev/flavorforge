@@ -132,7 +132,7 @@ function card(d: ReceiptData) {
               <div key={i} style={{ display: "flex", justifyContent: "space-between", marginBottom: 14 }}>
                 <div style={{ display: "flex", flex: 1, paddingRight: 12, color: INK, fontWeight: 600 }}>
                   <div style={{ color: ACCENT, marginRight: 12 }}>{`${it.qty}×`}</div>
-                  <div style={{ flex: 1 }}>{it.label.replace(/ \((15 pcs|portions)\)$/, "")}</div>
+                  <div style={{ flex: 1 }}>{it.label.replace(/ \((\d+ pcs|portions)\)$/, "")}</div>
                 </div>
                 <div style={{ color: ACCENT, fontWeight: 700 }}>{omr(it.line)}</div>
               </div>
