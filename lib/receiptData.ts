@@ -1,33 +1,23 @@
-import { ALL_ITEMS } from "./menu";
+import type { MenuItem } from "./menu";
 import { SITE } from "./config";
 import { prettyDate } from "./format";
 
 export type ReceiptData = {
-  orderNo: string; // e.g. "FF-7KQ2M" ("" when missing)
+  orderNo: string; // assigned by the database, e.g. "FF-0007" ("" until saved)
   kind: "order" | "catering";
   guests: number;
   name: string;
   date: string; // pretty, e.g. "Sun, 3 Jan 2027"
+  dateISO: string; // "2027-01-03" or ""
   time: string; // "18:30"
-  items: { qty: number; label: string; line: number }[];
+  items: { id: string; qty: number; label: string; unit: number; line: number }[];
   subtotal: number;
   fryCost: number;
   total: number;
   fryChoice?: "fried" | "frozen";
 };
 
-// Unambiguous characters only (no 0/O, 1/I/L) so it is easy to read out or type.
-const ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
-const ORDER_NO = /^FF-[2-9A-HJKMNP-Z]{5}$/;
-
-/** New human-friendly order number, e.g. "FF-7KQ2M" (client or server). */
-export function makeOrderNo() {
-  const bytes = crypto.getRandomValues(new Uint8Array(5));
-  return `FF-${Array.from(bytes, (b) => ALPHABET[b % ALPHABET.length]).join("")}`;
-}
-
 export type ReceiptInput = {
-  orderNo?: string;
   kind: "order" | "catering";
   guests?: number;
   name?: string;
@@ -41,7 +31,6 @@ export type ReceiptInput = {
 export function receiptQuery(i: ReceiptInput) {
   const p = new URLSearchParams();
   p.set("k", i.kind === "catering" ? "c" : "o");
-  if (i.orderNo) p.set("o", i.orderNo);
   if (i.kind === "catering" && i.guests) p.set("g", String(i.guests));
   if (i.name) p.set("n", i.name.slice(0, 40));
   if (i.date) p.set("d", i.date);
@@ -52,9 +41,9 @@ export function receiptQuery(i: ReceiptInput) {
 }
 
 /** Rebuilds a receipt from a query string. Returns null when it has no valid items. */
-export function parseReceipt(sp: URLSearchParams): ReceiptData | null {
+export function parseReceipt(sp: URLSearchParams, menuItems: MenuItem[]): ReceiptData | null {
   const kind = sp.get("k") === "c" ? "catering" : "order";
-  const byId = new Map(ALL_ITEMS.map((it) => [it.id, it]));
+  const byId = new Map(menuItems.map((it) => [it.id, it]));
   const items: ReceiptData["items"] = [];
   let packs = 0;
   for (const part of (sp.get("i") ?? "").split(",").slice(0, 60)) {
@@ -63,8 +52,8 @@ export function parseReceipt(sp: URLSearchParams): ReceiptData | null {
     const qty = Number(q);
     if (!it || !Number.isInteger(qty) || qty < 1 || qty > 10000) continue;
     if (it.pack) packs += qty;
-    const label = it.full + (it.pack ? ` (${SITE.packSize} pcs)` : kind === "catering" ? " (portions)" : "");
-    items.push({ qty, label, line: qty * it.price });
+    const label = it.full + (it.pack ? ` (${it.packSize} pcs)` : kind === "catering" ? " (portions)" : "");
+    items.push({ id: it.id, qty, label, unit: it.price, line: qty * it.price });
   }
   if (!items.length) return null;
 
@@ -73,14 +62,16 @@ export function parseReceipt(sp: URLSearchParams): ReceiptData | null {
   const subtotal = items.reduce((a, x) => a + x.line, 0);
   const fryOn = sp.get("f") === "1" && packs > 0;
   const fryCost = fryOn ? packs * SITE.fryChargePerPack : 0;
-  const guests = Math.max(0, Math.min(SITE.maxGuests, parseInt(sp.get("g") ?? "0", 10) || 0));
-  const orderNo = sp.get("o") ?? "";
+  const rawGuests = parseInt(sp.get("g") ?? "0", 10) || 0;
+  const guests = kind === "catering" ? Math.max(SITE.minGuests, Math.min(SITE.maxGuests, rawGuests)) : 0;
+  const dateISO = /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : "";
   return {
-    orderNo: ORDER_NO.test(orderNo) ? orderNo : "",
+    orderNo: "",
     kind,
     guests,
     name: (sp.get("n") ?? "").slice(0, 40),
-    date: /^\d{4}-\d{2}-\d{2}$/.test(date) ? prettyDate(date) : "",
+    date: dateISO ? prettyDate(dateISO) : "",
+    dateISO,
     time: /^\d{2}:\d{2}$/.test(time) ? time : "",
     items,
     subtotal,

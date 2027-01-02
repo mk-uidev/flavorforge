@@ -6,13 +6,16 @@ import { waLink } from "@/lib/format";
 import { PinIcon, WhatsAppIcon } from "./icons";
 import MenuView from "./MenuView";
 import EstimateView from "./EstimateView";
+import { MenuProvider } from "./MenuContext";
+import type { Category } from "@/lib/menu";
 
 type Mode = "menu" | "estimate";
 
-export default function MenuApp() {
+export default function MenuApp({ menu }: { menu: Category[] }) {
   const [mode, setMode] = useState<Mode>("menu");
 
   return (
+    <MenuProvider menu={menu}>
     <div className="app">
       <header className="topbar">
         {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -44,5 +47,6 @@ export default function MenuApp() {
         <EstimateView active={mode === "estimate"} />
       </div>
     </div>
+    </MenuProvider>
   );
 }

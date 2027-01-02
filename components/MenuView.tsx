@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { ALL_ITEMS, MENU } from "@/lib/menu";
+import { useMenu } from "./MenuContext";
 import { SITE } from "@/lib/config";
 import { omr } from "@/lib/format";
 import Hero from "./Hero";
@@ -12,6 +12,7 @@ import { SearchIcon, SnowflakeIcon } from "./icons";
 export type Cart = Record<string, number>;
 
 export default function MenuView({ active }: { active: boolean }) {
+  const { menu: MENU, allItems: ALL_ITEMS } = useMenu();
   const [query, setQuery] = useState("");
   const [cat, setCat] = useState("all");
   const [cart, setCart] = useState<Cart>({});
@@ -35,7 +36,7 @@ export default function MenuView({ active }: { active: boolean }) {
           items: c.items.filter((it) => !q || it.full.toLowerCase().includes(q) || c.name.toLowerCase().includes(q)),
         }))
         .filter((c) => c.items.length),
-    [cat, q]
+    [MENU, cat, q]
   );
 
   const cartItems = ALL_ITEMS.filter((it) => cart[it.id]);
@@ -53,7 +54,7 @@ export default function MenuView({ active }: { active: boolean }) {
         </div>
         <div className="info-card">
           <strong className="accent nowrap">+{omr(SITE.fryChargePerPack)}</strong>
-          <span>to have {SITE.packSize} pcs fried</span>
+          <span>to have a pack fried</span>
         </div>
       </div>
 
@@ -90,7 +91,7 @@ export default function MenuView({ active }: { active: boolean }) {
           <section key={sec.id} className="menu-section">
             <div className="section-head">
               <h2>{sec.name}</h2>
-              {sec.pack && <span>Frozen · {SITE.packSize} pcs pack</span>}
+              {sec.pack && <span>Frozen · {sec.packSize} pcs pack</span>}
             </div>
             {sec.items.map((it) => {
               const qty = cart[it.id] || 0;
@@ -101,7 +102,7 @@ export default function MenuView({ active }: { active: boolean }) {
                     {it.sub && <span className="item-sub">{it.sub}</span>}
                     <span className="item-price">
                       OMR {omr(it.price)}
-                      {it.pack && <span className="item-unit"> / {SITE.packSize} pcs</span>}
+                      {it.pack && <span className="item-unit"> / {it.packSize} pcs</span>}
                     </span>
                   </div>
                   {qty === 0 ? (

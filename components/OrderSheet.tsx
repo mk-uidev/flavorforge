@@ -1,26 +1,27 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ALL_ITEMS } from "@/lib/menu";
+import { useMenu } from "./MenuContext";
 import { SITE } from "@/lib/config";
 import { dayPart, omr, prettyDate, time12 } from "@/lib/format";
-import { makeOrderNo, receiptQuery } from "@/lib/receiptData";
+import { receiptQuery } from "@/lib/receiptData";
 import Stepper from "./Stepper";
 import PickupPicker from "./PickupPicker";
-import ReviewStep from "./ReviewStep";
+import ReviewStep, { type Draft } from "./ReviewStep";
 import { WhatsAppIcon } from "./icons";
 import type { Cart } from "./MenuView";
 
 type Props = { cart: Cart; setQty: (id: string, q: number) => void; onClose: () => void };
 
 export default function OrderSheet({ cart, setQty, onClose }: Props) {
+  const { allItems: ALL_ITEMS } = useMenu();
   const [fry, setFry] = useState(false);
   const [name, setName] = useState("");
   const [date, setDate] = useState("");
   const [time, setTime] = useState("");
   const [reviewing, setReviewing] = useState(false);
-  // One order number per open sheet; it stays the same while the customer edits and re-reviews.
-  const [orderNo] = useState(makeOrderNo);
+  // The saved draft order (number + token); kept so editing and re-reviewing reuses the same order.
+  const [draft, setDraft] = useState<Draft | null>(null);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -36,7 +37,7 @@ export default function OrderSheet({ cart, setQty, onClose }: Props) {
     ...it,
     qty: cart[it.id],
     line: cart[it.id] * it.price,
-    label: it.full + (it.pack ? ` (${SITE.packSize} pcs)` : ""),
+    label: it.full + (it.pack ? ` (${it.packSize} pcs)` : ""),
   }));
   const subtotal = items.reduce((a, it) => a + it.line, 0);
   const packCount = items.filter((it) => it.pack).reduce((a, it) => a + it.qty, 0);
@@ -44,18 +45,18 @@ export default function OrderSheet({ cart, setQty, onClose }: Props) {
   const fryCost = fryOn ? packCount * SITE.fryChargePerPack : 0;
   const total = subtotal + fryCost;
 
-  const lines = ["Hi Flavor Forge! I would like to order:", `Order no: ${orderNo}`, "", ...items.map((it) => `• ${it.qty} × ${it.label} = OMR ${omr(it.line)}`)];
+  const lines = ["Hi Flavor Forge! I would like to order:", "Order no: {ORDER_NO}", "", ...items.map((it) => `• ${it.qty} × ${it.label} = OMR ${omr(it.line)}`)];
   if (packCount > 0) lines.push("", `Frying: ${fryOn ? `Yes, please fry (OMR ${omr(fryCost)})` : "No, frozen please"}`);
   lines.push("", `Total: OMR ${omr(total)}`);
   if (name) lines.push(`Name: ${name}`);
   if (date) lines.push(`Pickup date: ${prettyDate(date)}`);
   if (time) lines.push(`Pickup time: ${time12(time)} (${dayPart(time)})`);
 
-  const query = receiptQuery({ orderNo, kind: "order", name, date, time, qty: cart, fry: fryOn });
+  const query = receiptQuery({ kind: "order", name, date, time, qty: cart, fry: fryOn });
 
   if (reviewing) {
     const missing = [!name && "name", !date && "pickup date", !time && "pickup time"].filter(Boolean) as string[];
-    return <ReviewStep title="Review your order" query={query} text={lines.join("\n")} missing={missing} onBack={() => setReviewing(false)} onClose={onClose} />;
+    return <ReviewStep title="Review your order" query={query} draft={draft} setDraft={setDraft} text={lines.join("\n")} missing={missing} onBack={() => setReviewing(false)} onClose={onClose} />;
   }
 
   return (

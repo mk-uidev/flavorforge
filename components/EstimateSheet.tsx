@@ -3,9 +3,9 @@
 import { useEffect, useState } from "react";
 import { SITE } from "@/lib/config";
 import { dayPart, omr, prettyDate, time12 } from "@/lib/format";
-import { makeOrderNo, receiptQuery } from "@/lib/receiptData";
+import { receiptQuery } from "@/lib/receiptData";
 import PickupPicker from "./PickupPicker";
-import ReviewStep from "./ReviewStep";
+import ReviewStep, { type Draft } from "./ReviewStep";
 import { WhatsAppIcon } from "./icons";
 
 export type EstimateLine = {
@@ -15,6 +15,7 @@ export type EstimateLine = {
   cost: number;
   qty: number; // packs for snacks, portions otherwise
   pack: boolean;
+  packSize: number;
 };
 
 type Props = {
@@ -31,8 +32,8 @@ export default function EstimateSheet({ lines, guests, packs, fry, setFry, onClo
   const [date, setDate] = useState("");
   const [time, setTime] = useState("");
   const [reviewing, setReviewing] = useState(false);
-  // One order number per open sheet; it stays the same while the customer edits and re-reviews.
-  const [orderNo] = useState(makeOrderNo);
+  // The saved draft order (number + token); kept so editing and re-reviewing reuses the same order.
+  const [draft, setDraft] = useState<Draft | null>(null);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -51,9 +52,9 @@ export default function EstimateSheet({ lines, guests, packs, fry, setFry, onClo
 
   const msg = [
     `Hi Flavor Forge! I would like to place a catering order for ${guests} guests:`,
-    `Order no: ${orderNo}`,
+    "Order no: {ORDER_NO}",
     "",
-    ...lines.map((l) => `• ${l.label}: ${l.pack ? `${l.qty} ${l.qty === 1 ? "pack" : "packs"} (${SITE.packSize} pcs)` : `${l.qty} portions`} = OMR ${omr(l.cost)}`),
+    ...lines.map((l) => `• ${l.label}: ${l.pack ? `${l.qty} ${l.qty === 1 ? "pack" : "packs"} (${l.packSize} pcs)` : `${l.qty} portions`} = OMR ${omr(l.cost)}`),
   ];
   if (packs > 0) msg.push("", `Frying: ${fryOn ? `Yes, please fry (OMR ${omr(fryCost)})` : "No, frozen please"}`);
   msg.push("", `Total: OMR ${omr(total)}`);
@@ -63,7 +64,6 @@ export default function EstimateSheet({ lines, guests, packs, fry, setFry, onClo
   msg.push("", "Please confirm the order.");
 
   const query = receiptQuery({
-    orderNo,
     kind: "catering",
     guests,
     name,
@@ -75,7 +75,7 @@ export default function EstimateSheet({ lines, guests, packs, fry, setFry, onClo
 
   if (reviewing) {
     const missing = [!name && "name", !date && "event date", !time && "event time"].filter(Boolean) as string[];
-    return <ReviewStep title="Review your order" query={query} text={msg.join("\n")} missing={missing} onBack={() => setReviewing(false)} onClose={onClose} />;
+    return <ReviewStep title="Review your order" query={query} draft={draft} setDraft={setDraft} text={msg.join("\n")} missing={missing} onBack={() => setReviewing(false)} onClose={onClose} />;
   }
 
   return (

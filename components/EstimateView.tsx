@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { ALL_ITEMS, MENU, type MenuItem } from "@/lib/menu";
+import type { MenuItem } from "@/lib/menu";
+import { useMenu } from "./MenuContext";
 import { SITE } from "@/lib/config";
 import { omr } from "@/lib/format";
 import Stepper from "./Stepper";
@@ -18,12 +19,12 @@ type Line = { item: MenuItem; per: number; qtyLabel: string; detail: string; cos
 function calc(item: MenuItem, per: number, guests: number): Line {
   if (item.pack) {
     const pcs = guests * per;
-    const packs = Math.ceil(pcs / SITE.packSize);
+    const packs = Math.ceil(pcs / item.packSize);
     return {
       item, per, packs,
       cost: packs * item.price,
       qtyLabel: `${pcs} pcs → ${packs} ${packs === 1 ? "pack" : "packs"}`,
-      detail: `${per} pcs × ${guests} guests = ${pcs} pcs → ${packs} ${packs === 1 ? "pack" : "packs"} of ${SITE.packSize}`,
+      detail: `${per} pcs × ${guests} guests = ${pcs} pcs → ${packs} ${packs === 1 ? "pack" : "packs"} of ${item.packSize}`,
     };
   }
   const portions = Math.ceil(guests * per);
@@ -36,6 +37,7 @@ function calc(item: MenuItem, per: number, guests: number): Line {
 }
 
 export default function EstimateView({ active }: { active: boolean }) {
+  const { menu: MENU, allItems: ALL_ITEMS } = useMenu();
   const [guests, setGuests] = useState(SITE.defaultGuests);
   const [guestsInput, setGuestsInput] = useState(String(SITE.defaultGuests));
   const [picked, setPicked] = useState<Record<string, number>>({});
@@ -43,14 +45,14 @@ export default function EstimateView({ active }: { active: boolean }) {
   const [sheetOpen, setSheetOpen] = useState(false);
 
   const setG = (n: number) => {
-    const v = Math.max(1, Math.min(SITE.maxGuests, n));
+    const v = Math.max(SITE.minGuests, Math.min(SITE.maxGuests, n));
     setGuests(v);
     setGuestsInput(String(v));
   };
   const onGuestsInput = (raw: string) => {
     setGuestsInput(raw);
     const n = parseInt(raw, 10);
-    if (n >= 1) setGuests(Math.min(SITE.maxGuests, n));
+    if (n >= 1) setGuests(Math.max(SITE.minGuests, Math.min(SITE.maxGuests, n)));
   };
   const toggle = (it: MenuItem) =>
     setPicked((p) => {
@@ -76,6 +78,7 @@ export default function EstimateView({ active }: { active: boolean }) {
     cost: l.cost,
     qty: l.item.pack ? l.packs : Math.ceil(guests * l.per),
     pack: l.item.pack,
+    packSize: l.item.packSize,
   }));
 
   return (
@@ -99,7 +102,7 @@ export default function EstimateView({ active }: { active: boolean }) {
               className="guest-input"
               type="number"
               inputMode="numeric"
-              min={1}
+              min={SITE.minGuests}
               max={SITE.maxGuests}
               value={guestsInput}
               onChange={(e) => onGuestsInput(e.target.value)}
@@ -135,7 +138,7 @@ export default function EstimateView({ active }: { active: boolean }) {
                 <button type="button" className="est-toggle" aria-pressed={on} onClick={() => toggle(it)}>
                   <span className="checkbox" aria-hidden="true">{on ? "✓" : ""}</span>
                   <span className="est-name">{it.full}</span>
-                  <span className="accent strong nowrap">{omr(it.price)}{it.pack ? ` / ${SITE.packSize} pcs` : ""}</span>
+                  <span className="accent strong nowrap">{omr(it.price)}{it.pack ? ` / ${it.packSize} pcs` : ""}</span>
                 </button>
                 {on && line && (
                   <div className="est-controls">
